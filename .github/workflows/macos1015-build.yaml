@@ -28,6 +28,7 @@ jobs:
       - name: Pub get
         run: |
           flutter --version
+          flutter config --enable-swift-package-manager
           flutter pub get
       - name: Plugin platforms audit
         run: |
