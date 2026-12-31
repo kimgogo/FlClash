@@ -34,7 +34,7 @@ dependencies:
   riverpod_annotation: ^4.0.7
   riverpod: ^3.4.3
   flutter_svg: ^2.3.0
-  circle_flags: ^7.0.0
+  circle_flags: ^5.0.0
   path_parsing: ^1.1.0
   crypto: ^3.0.7
   yaml: ^3.1.4
