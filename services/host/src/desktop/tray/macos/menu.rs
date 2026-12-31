@@ -197,6 +197,10 @@ thread_local! {
 }
 
 fn symbol(name: &str, size: f64, weight: NSFontWeight) -> Retained<NSImage> {
+    // SF Symbols arrived in macOS 11; on 10.15 the selectors do not exist.
+    if !available!(macos = 11.0) {
+        return Retained::default();
+    }
     let configuration = NSImageSymbolConfiguration::configurationWithPointSize_weight(size, weight);
     NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None)
         .and_then(|image| image.imageWithSymbolConfiguration(&configuration))

@@ -13,7 +13,7 @@ import 'util.dart';
 final _log = Logger('dist');
 
 /// The deployment target of macos/Runner.xcodeproj.
-const macosDeploymentTarget = '12.0';
+const macosDeploymentTarget = '10.15';
 
 class Dist {
   const Dist(this.out, this.manifest);

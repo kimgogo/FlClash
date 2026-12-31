@@ -1,0 +1,49 @@
+name: macos1015-probe
+"on":
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CARGO_FLCLASH_SKIP_CORE: '1'
+      CARGO_FLCLASH_SKIP_BRIDGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Audit submodules
+        run: |
+          cat plugins/prism_ui/pubspec.yaml
+          grep -rn "MACOS_MINIMUM\|macosDeploymentTarget" concord/xtask/src/dist/environment.rs plugins/setup/setup_hooks/lib/src/dist.dart || true
+          find concord -name "*.go" | head
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.44.9'
+          cache: true
+      - name: Pub get (fresh resolve)
+        run: |
+          flutter --version
+          rm -f pubspec.lock
+          flutter pub get 2>&1 | tee pubget.log
+      - name: Analyze
+        run: |
+          set -o pipefail
+          flutter analyze 2>&1 | tee analyze.log | tail -100
+      - name: Plugin platforms audit
+        if: always()
+        run: |
+          grep -rn "platforms" ~/.pub-cache/hosted/pub.dev/*/macos/*/Package.swift 2>/dev/null | head -50 || true
+          grep -rln "macOS" ~/.pub-cache/hosted/pub.dev/*/macos/*.podspec 2>/dev/null | head || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-logs
+          path: |
+            pubget.log
+            analyze.log
+            pubspec.lock
+          if-no-files-found: ignore
