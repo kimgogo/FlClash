@@ -310,7 +310,7 @@ base class RpcClient<H extends SessionHello> {
           }
           deliver(frame);
         })
-        .catchError((Object error) => failed?.call(error))
+        .catchError((Object error) { failed?.call(error); })
         .whenComplete(() {
           if (identical(_sendTail, sent)) {
             _sendTail = null;
