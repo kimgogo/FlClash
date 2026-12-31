@@ -28,7 +28,6 @@ ImageProvider _iconImage(Uint8List bytes, [double size = 0]) {
     width: extent,
     height: extent,
     policy: ResizeImagePolicy.fit,
-    useLogicalSize: true,
   );
 }
 
