@@ -30,6 +30,12 @@ jobs:
           flutter --version
           flutter config --enable-swift-package-manager
           flutter pub get
+      - name: Raise plugin SPM macOS floor to 10.15
+        run: |
+          grep -rlE '\.macOS\("10\.(1[0-4])"\)' ~/.pub-cache/hosted/pub.dev/*/macos/*/Package.swift | while read -r f; do
+            echo "patching $f"
+            sed -i '' -E 's/\.macOS\("10\.(1[0-4])"\)/.macOS("10.15")/g' "$f"
+          done
       - name: Plugin platforms audit
         run: |
           grep -rn -A3 "platforms" ~/.pub-cache/hosted/pub.dev/*/macos/*/Package.swift 2>/dev/null | head -80 || true
