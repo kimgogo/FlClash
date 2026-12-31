@@ -5,17 +5,9 @@ permissions:
   contents: read
 jobs:
   build:
-    name: build-xcode-${{ matrix.xcode }}
-    runs-on: ${{ matrix.os }}
+    name: build-flutter-3.41.9-intel
+    runs-on: macos-15-intel
     timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-26
-            xcode: '26.3'
-          - os: macos-15
-            xcode: '16.4'
     env:
       MACOSX_DEPLOYMENT_TARGET: '10.15'
     steps:
@@ -25,13 +17,13 @@ jobs:
       - name: Select Xcode
         run: |
           ls /Applications | grep -i xcode
-          sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app || sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort | tail -1)"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
           ls /Applications | grep -i xcode
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.44.9'
+          flutter-version: '3.41.9'
           cache: true
       - name: Pub get
         run: |
@@ -66,6 +58,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: flclash-macos1015-xcode${{ matrix.xcode }}
+          name: flclash-macos1015
           path: ./dist
           if-no-files-found: ignore
