@@ -6,12 +6,16 @@ permissions:
 jobs:
   build:
     name: build-xcode-${{ matrix.xcode }}
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        xcode: ['26.3', '16.4']
+        include:
+          - os: macos-26
+            xcode: '26.3'
+          - os: macos-15
+            xcode: '16.4'
     env:
       MACOSX_DEPLOYMENT_TARGET: '10.15'
     steps:
@@ -20,7 +24,8 @@ jobs:
           submodules: recursive
       - name: Select Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
+          ls /Applications | grep -i xcode
+          sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app || sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort | tail -1)"
           xcodebuild -version
           ls /Applications | grep -i xcode
       - uses: subosito/flutter-action@v2
