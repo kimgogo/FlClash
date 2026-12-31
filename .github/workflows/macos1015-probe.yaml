@@ -32,7 +32,7 @@ jobs:
       - name: Analyze
         run: |
           set -o pipefail
-          flutter analyze --no-fatal-warnings lib 2>&1 | tee analyze.log | tail -100
+          flutter analyze --no-fatal-warnings lib plugins/prism_ui/lib plugins/code_forge/lib plugins/dynamic_color/lib plugins/bridge/lib plugins/system/lib 2>&1 | tee analyze.log | tail -100
       - name: Plugin platforms audit
         if: always()
         run: |
