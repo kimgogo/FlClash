@@ -1,0 +1,66 @@
+name: macos1015-build
+"on":
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: build-xcode-${{ matrix.xcode }}
+    runs-on: macos-15
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        xcode: ['26.3', '16.4']
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '10.15'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
+          xcodebuild -version
+          ls /Applications | grep -i xcode
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.44.9'
+          cache: true
+      - name: Pub get
+        run: |
+          flutter --version
+          flutter pub get
+      - name: Plugin platforms audit
+        run: |
+          grep -rn -A3 "platforms" ~/.pub-cache/hosted/pub.dev/*/macos/*/Package.swift 2>/dev/null | head -80 || true
+          grep -rn "platform :osx\|deployment_target" ~/.pub-cache/hosted/pub.dev/*/macos/*.podspec 2>/dev/null | head -40 || true
+      - name: Disable Impeller (Intel)
+        run: plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
+      - name: Fetch CA certificates
+        run: bash concord/tool/fetch_ca_bundle.sh
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            concord
+            plugins/bridge/rust
+            services/host
+          cache-directories: .dart_tool/hooks_runner
+      - name: Package macOS amd64
+        run: dart tool/package.dart macos --arch amd64 -v
+      - name: Verify minos <= 10.15
+        run: |
+          ls -R dist | head -50
+          app=$(find build dist -name "*.app" -maxdepth 6 | head -1)
+          echo "app: $app"
+          plutil -p "$app/Contents/Info.plist" | grep -i -E "LSMinimumSystemVersion|FLTEnableImpeller" || true
+          python3 tool/verify_macos_1015.py "$app"
+          codesign --verify --deep --strict "$app" && echo "codesign ok" || echo "codesign verify failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flclash-macos1015-xcode${{ matrix.xcode }}
+          path: ./dist
+          if-no-files-found: ignore
