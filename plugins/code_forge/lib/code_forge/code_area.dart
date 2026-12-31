@@ -238,8 +238,8 @@ class CodeForgeContextMenuRequest {
 
   const CodeForgeContextMenuRequest({
     required this.globalPosition,
-    required this._selectionRect,
-  });
+    required ValueGetter<Rect?> selectionRect,
+  }) : _selectionRect = selectionRect;
 
   /// Where the selection stands on screen now, in global coordinates: the
   /// caret when collapsed, the selected span of a single row, or the rows of
