@@ -909,7 +909,6 @@ class CodeForgeController implements DeltaTextInputClient {
   }
 
   @protected
-  @override
   bool onFocusReceived() {
     return true;
   }
