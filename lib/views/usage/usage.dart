@@ -12,7 +12,6 @@ import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -202,13 +201,13 @@ class _UsageViewState extends ConsumerState<UsageView>
     _Shown shown,
     List<Widget> overview,
     EdgeInsets padding,
-    ScrollCacheExtent? cacheExtent,
+    double? cacheExtent,
   ) {
     final (note, scope) = _scopeOf(shown);
     return ListView(
       key: usageStoreKey,
       controller: _controller,
-      scrollCacheExtent: cacheExtent,
+      cacheExtent: cacheExtent,
       padding: padding,
       children: [
         ...overview,
@@ -230,14 +229,14 @@ class _UsageViewState extends ConsumerState<UsageView>
     _Shown shown,
     List<Widget> overview,
     EdgeInsets padding,
-    ScrollCacheExtent? cacheExtent,
+    double? cacheExtent,
     double width,
   ) {
     final (_, scope) = _scopeOf(shown);
     return CustomScrollView(
       key: usageStoreKey,
       controller: _controller,
-      scrollCacheExtent: cacheExtent,
+      cacheExtent: cacheExtent,
       slivers: [
         // Rows would show between the app bar and the table's pinned header.
         PinnedHeaderSliver(

@@ -547,7 +547,7 @@ class _PackageListState extends ConsumerState<_PackageList>
           top: context.contentTopPadding,
           bottom: context.bottomInset,
         ),
-        scrollCacheExtent: arrivalCacheExtent,
+        cacheExtent: arrivalCacheExtent,
         itemCount: packages.length,
         estimatedItemExtent: estimatedListRowExtentOf(
           context,

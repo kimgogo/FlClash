@@ -1,7 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -330,14 +329,14 @@ class _ListEditorPageState<T, K> extends ConsumerState<ListEditorPage<T, K>> {
   Widget _buildList(
     List<T> items,
     Widget Function(int index) rowAt,
-    ScrollCacheExtent? cacheExtent,
+    double? cacheExtent,
     List<Widget>? sections, {
     required bool reorderable,
   }) {
     final itemsTitle = widget.itemsTitle;
     return CustomScrollView(
       controller: _scrollController,
-      scrollCacheExtent: cacheExtent,
+      cacheExtent: cacheExtent,
       semanticChildCount: widget.sectionsOf == null ? items.length : null,
       slivers: [
         SliverPadding(

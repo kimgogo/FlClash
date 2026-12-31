@@ -179,7 +179,7 @@ class _GroupListState extends ConsumerState<_GroupList> {
               builder: (cacheExtent) => CustomScrollView(
                 key: proxiesListStoreKey,
                 controller: _controller,
-                scrollCacheExtent: cacheExtent,
+                cacheExtent: cacheExtent,
                 slivers: slivers,
               ),
             );

@@ -307,7 +307,7 @@ class ProxyGroupView extends ConsumerWidget {
             '${profileId}_${ScrollPositionCacheKey.proxiesTabList.name}_${group.name}',
           ),
           controller: controller,
-          scrollCacheExtent: cacheExtent,
+          cacheExtent: cacheExtent,
           padding: context.listInsets.page(bottom: 16 + context.bottomInset),
           sliver: SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

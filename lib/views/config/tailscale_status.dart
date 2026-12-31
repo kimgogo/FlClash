@@ -38,7 +38,7 @@ class _TailnetBody extends ConsumerWidget {
     );
     return ArrivalCacheExtentBuilder(
       builder: (cache) => CustomScrollView(
-        scrollCacheExtent: cache,
+        cacheExtent: cache,
         slivers: [
           SliverPadding(
             padding: padding,

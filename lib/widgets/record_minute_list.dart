@@ -157,7 +157,7 @@ class RecordMinuteList<T> extends StatelessWidget {
         shrinkWrap: true,
         controller: controller,
         physics: physics,
-        scrollCacheExtent: cacheExtent,
+        cacheExtent: cacheExtent,
         slivers: [
           SliverPadding(
             padding: headless

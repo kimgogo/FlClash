@@ -9,9 +9,9 @@ class StoreAction extends _$StoreAction {
 
   Future<void> handleClear() async {
     final hosting = ref.read(coreHostingProvider);
-    if (hosting case TunnelHosting(:final host)) {
+    if (hosting case TunnelHosting(host: final tunnelHost)) {
       final stopped = await globalState.safeRun(() async {
-        await host.stop();
+        await tunnelHost.stop();
         return true;
       });
       if (stopped != true) {

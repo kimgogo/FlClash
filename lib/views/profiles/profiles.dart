@@ -298,7 +298,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
             onRefresh: widget.onRefresh,
             refreshing: widget.refreshing,
             padding: _padding,
-            scrollCacheExtent: cacheExtent,
+            cacheExtent: cacheExtent,
             semanticChildCount: profiles.length,
             sliver: sliver,
           ),

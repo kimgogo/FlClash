@@ -107,7 +107,7 @@ class _RecordFeedListState<T> extends State<RecordFeedList<T>>
       physics: widget.physics,
       controller: widget.controller,
       padding: widget.padding,
-      scrollCacheExtent: arrivalCacheExtent,
+      cacheExtent: arrivalCacheExtent,
       itemCount: widget.items.length,
       estimatedItemExtent: widget.estimatedItemExtent,
       findChildIndexCallback: _indexOf,

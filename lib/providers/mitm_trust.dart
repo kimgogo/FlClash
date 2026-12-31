@@ -36,14 +36,14 @@ AsyncValue<MitmTrustCheck> shownMitmTrust(Ref ref) {
   final isConnected = ref.watch(
     coreStatusProvider.select((status) => status == CoreStatus.connected),
   );
-  final state = isConnected || ref.watch(mitmTrustStateProvider.exists)
+  final state = isConnected || ref.exists(mitmTrustStateProvider)
       ? ref.watch(mitmTrustStateProvider).unwrapPrevious()
       : const AsyncLoading<MitmTrustCheck>();
   final last = ref.watch(lastMitmTrustProvider);
   if (last == null || !state.isLoading) {
     return state;
   }
-  final ca = isConnected || ref.watch(mitmCaProvider.exists)
+  final ca = isConnected || ref.exists(mitmCaProvider)
       ? ref.watch(mitmCaProvider)
       : const AsyncLoading<MitmCertificate?>();
   return !ca.hasValue || ca.value?.fingerprint == last.ca

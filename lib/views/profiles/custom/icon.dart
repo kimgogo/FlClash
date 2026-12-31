@@ -466,7 +466,7 @@ class _IconGridScrollViewState extends State<IconGridScrollView>
   @override
   Widget build(BuildContext context) {
     return CustomScrollView(
-      scrollCacheExtent: arrivalCacheExtent,
+      cacheExtent: arrivalCacheExtent,
       slivers: widget.slivers,
     );
   }

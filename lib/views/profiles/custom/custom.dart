@@ -321,7 +321,7 @@ class _CustomProfileViewState extends ConsumerState<CustomProfileView>
             behavior: const ShowBarScrollBehavior(),
             child: ArrivalCacheExtentBuilder(
               builder: (cacheExtent) => CustomScrollView(
-                scrollCacheExtent: cacheExtent,
+                cacheExtent: cacheExtent,
                 slivers: [
                   SliverSections(
                     bottom: 24,

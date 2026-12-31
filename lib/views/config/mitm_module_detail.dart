@@ -385,7 +385,7 @@ class _MitmModuleViewState extends ConsumerState<MitmModuleView> {
                 _syncTitle(notification, context.contentTopPadding),
             child: ArrivalCacheExtentBuilder(
               builder: (cacheExtent) => CustomScrollView(
-                scrollCacheExtent: cacheExtent,
+                cacheExtent: cacheExtent,
                 slivers: [
                   if (width < _twoColumnWidth)
                     SliverSections(

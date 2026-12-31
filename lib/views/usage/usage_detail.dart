@@ -128,7 +128,7 @@ class UsageDetailSheet extends ConsumerWidget {
                   );
                   return ArrivalCacheExtentBuilder(
                     builder: (cacheExtent) => CustomScrollView(
-                      scrollCacheExtent: cacheExtent,
+                      cacheExtent: cacheExtent,
                       slivers: [content],
                     ),
                   );

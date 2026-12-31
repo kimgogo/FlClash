@@ -215,7 +215,7 @@ class _MitmHexView extends StatelessWidget {
           final perLine = _perLine(width - margin * 2, charWidth);
           return ArrivalCacheExtentBuilder(
             builder: (cacheExtent) => CustomScrollView(
-              scrollCacheExtent: cacheExtent,
+              cacheExtent: cacheExtent,
               slivers: [
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: margin).copyWith(
