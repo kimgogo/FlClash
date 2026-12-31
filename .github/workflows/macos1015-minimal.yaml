@@ -1,0 +1,45 @@
+name: macos1015-minimal
+"on":
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  minimal:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '10.15'
+    steps:
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort | tail -1)"
+          xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.44.9'
+          cache: true
+      - name: Create minimal app
+        run: |
+          flutter --version
+          flutter create --platforms=macos --project-name minimal1015 minimal1015
+          cd minimal1015
+          sed -i '' 's/MACOSX_DEPLOYMENT_TARGET = [0-9.]*/MACOSX_DEPLOYMENT_TARGET = 10.15/g' macos/Runner.xcodeproj/project.pbxproj
+          grep -n MACOSX_DEPLOYMENT_TARGET macos/Runner.xcodeproj/project.pbxproj
+          plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist || plutil -insert FLTEnableImpeller -bool NO macos/Runner/Info.plist
+          plutil -p macos/Runner/Info.plist | grep -i impeller
+      - name: Build macOS release
+        run: |
+          cd minimal1015
+          flutter build macos --release -v 2>&1 | tail -50
+          app=$(find build -name "*.app" -maxdepth 6 | head -1)
+          echo "app: $app"
+          file "$app/Contents/MacOS/"*
+          plutil -p "$app/Contents/Info.plist" | grep -i -E "LSMinimumSystemVersion|FLTEnableImpeller" || true
+          ditto -c -k --keepParent "$app" ../minimal1015.zip
+          ls -lh ../minimal1015.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minimal1015
+          path: minimal1015.zip
+          if-no-files-found: error
