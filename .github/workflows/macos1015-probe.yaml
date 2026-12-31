@@ -28,7 +28,7 @@ jobs:
         run: |
           flutter --version
           rm -f pubspec.lock
-          flutter pub get 2>&1 | tee pubget.log
+          set -o pipefail; flutter pub get 2>&1 | tee pubget.log
       - name: Analyze
         run: |
           set -o pipefail
