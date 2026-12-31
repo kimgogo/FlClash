@@ -19,7 +19,7 @@ def parse_minos(data, offset=0):
     if len(data) < offset + 32:
         return None
     cpu_type, _sub, _ft, ncmds, _sizeofcmds, _flags, _res = struct.unpack_from(
-        endian + "iiIIII", data, offset + 4)
+        endian + "iiIIIII", data, offset + 4)
     pos = offset + 32
     minos = None
     for _ in range(ncmds):
