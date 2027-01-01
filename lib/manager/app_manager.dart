@@ -298,7 +298,6 @@ class AppSidebarContainer extends ConsumerWidget {
               color: backdropOpacity != null
                   ? chrome.withValues(alpha: backdropOpacity)
                   : chrome,
-              shape: BorderDirectional(end: Divider.createBorderSide(context)),
               child: _SidePaddingRemoved(
                 left: !isLtr,
                 right: isLtr,

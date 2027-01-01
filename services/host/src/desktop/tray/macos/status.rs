@@ -103,6 +103,8 @@ impl StatusItem {
     }
 
     fn refit(&self) {
+        // Pin the length: sizeToFit alone leaves the item too wide on 10.15.
+        self.item.setLength(self.content.fitting_width());
         if let Some(button) = self.button() {
             button.sizeToFit();
         }
@@ -157,7 +159,8 @@ impl ContentView {
         let stack = NSStackView::new(mtm);
         stack.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
         stack.setSpacing(6.0);
-        stack.setDistribution(NSStackViewDistribution::EqualSpacing);
+        // EqualSpacing stretches the gap on macOS 10.15, widening the item.
+        stack.setDistribution(NSStackViewDistribution::Fill);
 
         let this = Self::alloc(mtm).set_ivars(ContentIvars {
             image,
@@ -208,6 +211,23 @@ impl ContentView {
             .widthAnchor()
             .constraintGreaterThanOrEqualToConstant(TITLE_MIN_WIDTH)]);
         view
+    }
+
+    fn fitting_width(&self) -> f64 {
+        let ivars = self.ivars();
+        let mut width = 16.0;
+        let image_visible = !ivars.image.isHidden();
+        let title_visible = !ivars.title.isHidden();
+        if image_visible {
+            width += IMAGE_SIZE;
+        }
+        if image_visible && title_visible {
+            width += 6.0;
+        }
+        if title_visible {
+            width += ivars.title.ivars().width.get();
+        }
+        width
     }
 
     fn set_image(&self, image: &NSImage) -> bool {
