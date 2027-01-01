@@ -6,7 +6,8 @@ use objc2::{
     define_class, msg_send, AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly,
 };
 use objc2_app_kit::{
-    NSBitmapImageRep, NSColor, NSEvent, NSFont, NSFontAttributeName,
+    NSAttributedStringNSStringDrawing, NSBitmapImageRep, NSColor, NSEvent, NSFont,
+    NSFontAttributeName,
     NSForegroundColorAttributeName, NSImage, NSImageScaling, NSImageView, NSLayoutConstraint,
     NSLayoutConstraintOrientation, NSLayoutPriorityRequired, NSLineBreakMode,
     NSMutableParagraphStyle, NSParagraphStyleAttributeName, NSResponder, NSStackView,
