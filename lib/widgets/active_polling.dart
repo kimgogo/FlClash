@@ -29,6 +29,14 @@ mixin ActivePollingMixin<T extends StatefulWidget>
 
   bool get canPoll => mounted && _isForeground && _isPageActive;
 
+  /// Inactive still shows the page on desktop (window not key, or macOS
+  /// 10.15 never reporting resumed at launch); only paused, hidden and
+  /// detached mean nobody can see it.
+  static bool _isForegroundState(AppLifecycleState? state) =>
+      state == null ||
+      state == AppLifecycleState.resumed ||
+      state == AppLifecycleState.inactive;
+
   bool get isPageActive => _isPageActive;
 
   /// Runs after the frame that shows the page again.
@@ -45,8 +53,7 @@ mixin ActivePollingMixin<T extends StatefulWidget>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final lifecycleState = WidgetsBinding.instance.lifecycleState;
-    _isForeground =
-        lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
+    _isForeground = _isForegroundState(lifecycleState);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _syncPolling();
@@ -82,7 +89,7 @@ mixin ActivePollingMixin<T extends StatefulWidget>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    final isForeground = state == AppLifecycleState.resumed;
+    final isForeground = _isForegroundState(state);
     if (_isForeground == isForeground) {
       return;
     }
