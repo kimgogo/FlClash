@@ -58,6 +58,11 @@ class Window implements WindowPort {
     _supportsPosition = await desktopWindow.isPositionSupported();
     if (!system.isMacOS || version > 10) {
       await desktopWindow.setTitleBarStyle(TitleBarStyle.hidden);
+    } else {
+      // The blank window opens full-size under a transparent title bar;
+      // macOS 10 keeps its title bar, so undo that or the bar's top
+      // section hides beneath it.
+      await desktopWindow.setTitleBarStyle(TitleBarStyle.normal);
     }
     _opensMaximized = props.maximized;
     await _place(props, isOpen: isPlaced);
