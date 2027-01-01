@@ -6,21 +6,21 @@ use objc2::{
     define_class, msg_send, AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly,
 };
 use objc2_app_kit::{
-    NSAttributedStringNSExtendedStringDrawing, NSAttributedStringNSStringDrawing, NSBitmapImageRep,
-    NSColor, NSEvent, NSFont, NSFontAttributeName, NSForegroundColorAttributeName, NSImage,
-    NSImageScaling, NSImageView, NSLayoutConstraint, NSLayoutConstraintOrientation,
-    NSLayoutPriorityRequired, NSResponder, NSStackView, NSStackViewDistribution, NSStatusBar,
-    NSStatusBarButton, NSStatusItem, NSStringDrawingOptions, NSUserInterfaceLayoutOrientation,
-    NSVariableStatusItemLength, NSView, NSViewNoIntrinsicMetric,
+    NSBitmapImageRep, NSColor, NSEvent, NSFont, NSFontAttributeName,
+    NSForegroundColorAttributeName, NSImage, NSImageScaling, NSImageView, NSLayoutConstraint,
+    NSLayoutConstraintOrientation, NSLayoutPriorityRequired, NSLineBreakMode,
+    NSMutableParagraphStyle, NSParagraphStyleAttributeName, NSResponder, NSStackView,
+    NSStackViewDistribution, NSStatusBar, NSStatusBarButton, NSStatusItem, NSTextAlignment,
+    NSTextField, NSUserInterfaceLayoutOrientation, NSVariableStatusItemLength, NSView,
 };
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSDictionary, NSObject, NSPoint,
-    NSRect, NSSize, NSString,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSDictionary, NSObject, NSRect,
+    NSSize, NSString,
 };
 use std::cell::{Cell, RefCell};
 
 const IMAGE_SIZE: f64 = 18.0;
-const TITLE_MIN_WIDTH: f64 = 42.0;
+const TITLE_WIDTH: f64 = 42.0;
 const TITLE_FONT_SIZE: f64 = 8.75;
 const TITLE_LINE_HEIGHT: f64 = 9.0;
 
@@ -61,18 +61,22 @@ impl StatusItem {
         let content = ContentView::new(mtm);
         button.addSubview(&content);
         content.setTranslatesAutoresizingMaskIntoConstraints(false);
-        // No trailing or height pin: on 10.15 they stretch the item past
-        // its fitting width and push the content below the menu bar.
         activate(&[
             content
                 .leadingAnchor()
                 .constraintEqualToAnchor(&button.leadingAnchor()),
+            content
+                .trailingAnchor()
+                .constraintEqualToAnchor(&button.trailingAnchor()),
             content
                 .topAnchor()
                 .constraintEqualToAnchor(&button.topAnchor()),
             content
                 .bottomAnchor()
                 .constraintEqualToAnchor(&button.bottomAnchor()),
+            content
+                .heightAnchor()
+                .constraintEqualToConstant(bar.thickness()),
         ]);
         Ok(Self { item, content })
     }
@@ -88,7 +92,7 @@ impl StatusItem {
     }
 
     pub fn set_title(&self, title: &str) {
-        if self.content.ivars().title.set_title(title) {
+        if self.content.set_title(title) {
             self.refit();
         }
     }
@@ -99,10 +103,6 @@ impl StatusItem {
     }
 
     fn refit(&self) {
-        // Pin both lengths: sizeToFit alone leaves the item too wide on 10.15.
-        let width = self.content.fitting_width();
-        self.content.set_width(width);
-        self.item.setLength(width);
         if let Some(button) = self.button() {
             button.sizeToFit();
         }
@@ -119,9 +119,10 @@ fn activate(constraints: &[Retained<NSLayoutConstraint>]) {
 
 pub(super) struct ContentIvars {
     image: Retained<NSImageView>,
-    title: Retained<TitleView>,
+    title: Retained<NSTextField>,
     stack: Retained<NSStackView>,
-    width: RefCell<Option<Retained<NSLayoutConstraint>>>,
+    title_width: RefCell<Option<Retained<NSLayoutConstraint>>>,
+    width: Cell<f64>,
 }
 
 define_class!(
@@ -153,19 +154,29 @@ impl ContentView {
             NSLayoutPriorityRequired,
             NSLayoutConstraintOrientation::Horizontal,
         );
-        let title = TitleView::new(mtm);
+        // The v0.8.92 tray (last release targeting macOS 10.15) drew the
+        // speed in an NSTextField of fixed width; a custom-drawn view with
+        // only a minimum width lets Auto Layout stretch the item on 10.15.
+        let title = NSTextField::new(mtm);
+        title.setEditable(false);
+        title.setBezeled(false);
+        title.setDrawsBackground(false);
         title.setHidden(true);
+        title.setAlignment(NSTextAlignment::Right);
+        if let Some(cell) = title.cell() {
+            cell.setWraps(false);
+        }
         let stack = NSStackView::new(mtm);
         stack.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
         stack.setSpacing(6.0);
-        // EqualSpacing stretches the gap on macOS 10.15, widening the item.
-        stack.setDistribution(NSStackViewDistribution::Fill);
+        stack.setDistribution(NSStackViewDistribution::EqualSpacing);
 
         let this = Self::alloc(mtm).set_ivars(ContentIvars {
             image,
             title,
             stack,
-            width: RefCell::new(None),
+            title_width: RefCell::new(None),
+            width: Cell::new(TITLE_WIDTH),
         });
         let view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
         let ivars = view.ivars();
@@ -196,47 +207,19 @@ impl ContentView {
         ivars
             .title
             .setTranslatesAutoresizingMaskIntoConstraints(false);
-        ivars.title.setContentHuggingPriority_forOrientation(
-            NSLayoutPriorityRequired,
-            NSLayoutConstraintOrientation::Horizontal,
-        );
-        ivars
-            .title
-            .setContentCompressionResistancePriority_forOrientation(
-                NSLayoutPriorityRequired,
-                NSLayoutConstraintOrientation::Horizontal,
-            );
-        activate(&[ivars
+        let width = ivars
             .title
             .widthAnchor()
-            .constraintGreaterThanOrEqualToConstant(TITLE_MIN_WIDTH)]);
-        let width = view.widthAnchor().constraintEqualToConstant(16.0);
-        activate(&[width.clone()]);
-        *ivars.width.borrow_mut() = Some(width);
+            .constraintEqualToConstant(TITLE_WIDTH);
+        activate(&[
+            width.clone(),
+            ivars
+                .title
+                .trailingAnchor()
+                .constraintEqualToAnchor(&ivars.stack.trailingAnchor()),
+        ]);
+        *ivars.title_width.borrow_mut() = Some(width);
         view
-    }
-
-    fn set_width(&self, width: f64) {
-        if let Some(constraint) = self.ivars().width.borrow().as_ref() {
-            constraint.setConstant(width);
-        }
-    }
-
-    fn fitting_width(&self) -> f64 {
-        let ivars = self.ivars();
-        let mut width = 16.0;
-        let image_visible = !ivars.image.isHidden();
-        let title_visible = !ivars.title.isHidden();
-        if image_visible {
-            width += IMAGE_SIZE;
-        }
-        if image_visible && title_visible {
-            width += 6.0;
-        }
-        if title_visible {
-            width += ivars.title.ivars().width.get();
-        }
-        width
     }
 
     fn set_image(&self, image: &NSImage) -> bool {
@@ -247,117 +230,58 @@ impl ContentView {
         view.setHidden(false);
         was_hidden || previous != image.size()
     }
-}
-
-pub(super) struct TitleIvars {
-    lines: RefCell<Vec<Retained<NSAttributedString>>>,
-    width: Cell<f64>,
-}
-
-define_class!(
-    #[unsafe(super(NSView, NSResponder, NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "FlClashTrayTitleView"]
-    #[ivars = TitleIvars]
-    pub(super) struct TitleView;
-
-    impl TitleView {
-        #[unsafe(method(isFlipped))]
-        fn is_flipped(&self) -> bool {
-            true
-        }
-
-        #[unsafe(method(intrinsicContentSize))]
-        fn intrinsic_content_size(&self) -> NSSize {
-            NSSize::new(self.ivars().width.get(), unsafe { NSViewNoIntrinsicMetric })
-        }
-
-        // Line boxes carry descender space, so centring them leaves the digits high.
-        #[unsafe(method(drawRect:))]
-        fn draw_rect(&self, _dirty: NSRect) {
-            let Ok(lines) = self.ivars().lines.try_borrow() else {
-                return;
-            };
-            if lines.is_empty() {
-                return;
-            }
-            let bounds = self.bounds();
-            let cap_height = title_font().capHeight();
-            let block_height = cap_height + TITLE_LINE_HEIGHT * (lines.len() - 1) as f64;
-            let scale = self.window().map_or(2.0, |window| window.backingScaleFactor());
-            let mut baseline =
-                (((bounds.size.height - block_height) / 2.0 + cap_height) * scale).round() / scale;
-            for line in lines.iter() {
-                let width = line.size().width;
-                line.drawWithRect_options_context(
-                    NSRect::new(
-                        NSPoint::new(bounds.size.width - width, baseline),
-                        NSSize::new(width, 0.0),
-                    ),
-                    NSStringDrawingOptions::empty(),
-                    None,
-                );
-                baseline += TITLE_LINE_HEIGHT;
-            }
-        }
-    }
-);
-
-impl TitleView {
-    fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(TitleIvars {
-            lines: RefCell::new(Vec::new()),
-            width: Cell::new(TITLE_MIN_WIDTH),
-        });
-        unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] }
-    }
 
     fn set_title(&self, title: &str) -> bool {
-        let was_hidden = self.isHidden();
-        let previous_width = self.ivars().width.get();
-        let lines: Vec<_> = if title.is_empty() {
-            Vec::new()
-        } else {
-            let attributes = title_attributes();
-            title
-                .split('\n')
-                .map(|line| unsafe {
+        let ivars = self.ivars();
+        let was_hidden = ivars.title.isHidden();
+        let previous_width = ivars.width.get();
+        let attributes = title_attributes();
+        let text_width = title
+            .split('\n')
+            .map(|line| {
+                let line = unsafe {
                     NSAttributedString::initWithString_attributes(
                         NSAttributedString::alloc(),
                         &NSString::from_str(line),
                         Some(&attributes),
                     )
-                })
-                .collect()
-        };
-        let text_width = lines
-            .iter()
-            .map(|line| line.size().width.ceil())
+                };
+                line.size().width.ceil()
+            })
             .fold(0.0, f64::max);
-        let width = TITLE_MIN_WIDTH.max(text_width);
-        if let Ok(mut current) = self.ivars().lines.try_borrow_mut() {
-            *current = lines;
+        let width = TITLE_WIDTH.max(text_width);
+        let attributed = unsafe {
+            NSAttributedString::initWithString_attributes(
+                NSAttributedString::alloc(),
+                &NSString::from_str(title),
+                Some(&attributes),
+            )
+        };
+        ivars.title.setAttributedStringValue(&attributed);
+        ivars.title.setHidden(title.is_empty());
+        ivars.width.set(width);
+        if let Some(constraint) = ivars.title_width.borrow().as_ref() {
+            constraint.setConstant(width);
         }
-        self.setNeedsDisplay(true);
-        self.ivars().width.set(width);
-        self.setHidden(title.is_empty());
-        let width_changed = width != previous_width;
-        if width_changed {
-            self.invalidateIntrinsicContentSize();
-        }
-        was_hidden != self.isHidden() || width_changed
+        was_hidden != ivars.title.isHidden() || width != previous_width
     }
 }
 
-fn title_font() -> Retained<NSFont> {
-    NSFont::systemFontOfSize(TITLE_FONT_SIZE)
-}
-
 fn title_attributes() -> Retained<NSDictionary<NSAttributedStringKey, AnyObject>> {
-    let font = title_font();
+    let paragraph = NSMutableParagraphStyle::new();
+    paragraph.setMaximumLineHeight(TITLE_LINE_HEIGHT);
+    paragraph.setMinimumLineHeight(TITLE_LINE_HEIGHT);
+    paragraph.setAlignment(NSTextAlignment::Right);
+    paragraph.setLineBreakMode(NSLineBreakMode::ByClipping);
+    let font = NSFont::systemFontOfSize(TITLE_FONT_SIZE);
     let color = NSColor::labelColor();
-    let keys: [&NSAttributedStringKey; 2] =
-        unsafe { [NSFontAttributeName, NSForegroundColorAttributeName] };
-    let values: [&AnyObject; 2] = [&font, &color];
+    let keys: [&NSAttributedStringKey; 3] = unsafe {
+        [
+            NSParagraphStyleAttributeName,
+            NSFontAttributeName,
+            NSForegroundColorAttributeName,
+        ]
+    };
+    let values: [&AnyObject; 3] = [&paragraph, &font, &color];
     NSDictionary::from_slices(&keys, &values)
 }
