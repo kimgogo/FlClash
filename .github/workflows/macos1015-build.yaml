@@ -37,10 +37,15 @@ jobs:
             echo "patching $f"
             sed -i '' -E 's/\.macOS\("10\.(1[0-4])"\)/.macOS("10.15")/g' "$f"
           done
+      - name: Assert no plugin SPM floor below 10.15
+        run: |
+          bad=$(grep -rlE '\.macOS\("10\.(1[0-4]|[0-9])"\)|\.macOS\(\.v10_(1[0-4]|[0-9])\)' ~/.pub-cache/hosted/pub.dev/*/*/*/Package.swift ~/.pub-cache/hosted/pub.dev/*/*/Package.swift 2>/dev/null || true)
+          if [ -n "$bad" ]; then echo "plugin SPM floor below 10.15 remains:"; echo "$bad"; exit 1; fi
+          echo "all plugin SPM floors >= 10.15"
       - name: Plugin platforms audit
         run: |
-          grep -rn -A3 "platforms" ~/.pub-cache/hosted/pub.dev/*/macos/*/Package.swift 2>/dev/null | head -80 || true
-          grep -rn "platform :osx\|deployment_target" ~/.pub-cache/hosted/pub.dev/*/macos/*.podspec 2>/dev/null | head -40 || true
+          grep -rn -A3 "platforms" ~/.pub-cache/hosted/pub.dev/*/*/*/Package.swift 2>/dev/null | head -120 || true
+          grep -rn "platform :osx\|deployment_target" ~/.pub-cache/hosted/pub.dev/*/*/*.podspec ~/.pub-cache/hosted/pub.dev/*/*.podspec 2>/dev/null | head -40 || true
       - name: Disable Impeller (Intel)
         run: plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
       - name: Fetch CA certificates
@@ -52,15 +57,13 @@ jobs:
             concord
             plugins/bridge/rust
             services/host
-          cache-directories: .dart_tool/hooks_runner
       - name: Package macOS amd64
         run: dart tool/package.dart macos --arch amd64 -v
       - name: Verify minos <= 10.15
         run: |
           ls -R dist | head -50
-          app=$(find build dist -name "*.app" -maxdepth 6 | head -1)
+          app="build/macos/Build/Products/Release/FlClash.app"
           echo "app: $app"
-          plutil -p "$app/Contents/Info.plist" | grep -i -E "LSMinimumSystemVersion|FLTEnableImpeller" || true
           python3 tool/verify_macos_1015.py "$app"
           codesign --verify --deep --strict "$app" && echo "codesign ok" || echo "codesign verify failed"
       - uses: actions/upload-artifact@v4

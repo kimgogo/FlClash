@@ -47,5 +47,9 @@
 	<string>NSApplication</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>$(PRODUCT_NAME) needs location access to detect WiFi network name for connectivity features.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>$(PRODUCT_NAME) needs camera access to scan QR codes for importing profiles.</string>
+	<key>FLTEnableImpeller</key>
+	<false/>
 </dict>
 </plist>

@@ -215,7 +215,7 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(defaultDelayTestTimeout) int delayTestTimeout,
     @Default(TabAnimation.fade) TabAnimation tabAnimation,
     @Default(true) bool floatingNavigationBar,
-    @Default(true) bool autoCheckUpdate,
+    @Default(false) bool autoCheckUpdate,
     @Default(UpdateChannel.stable) UpdateChannel updateChannel,
     @Default(true) bool sidebarExpanded,
     @Default(0) int acceptedDisclaimerVersion,
