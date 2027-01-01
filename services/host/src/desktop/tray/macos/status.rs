@@ -3,25 +3,19 @@ use crate::desktop::tray::{TrayImage, TraySignalKind};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{
-    define_class, msg_send, AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly,
+    define_class, msg_send, sel, AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly,
 };
 use objc2_app_kit::{
-    NSAttributedStringNSStringDrawing, NSBitmapImageRep, NSColor, NSEvent, NSFont,
-    NSFontAttributeName,
-    NSForegroundColorAttributeName, NSImage, NSImageScaling, NSImageView, NSLayoutConstraint,
-    NSLayoutConstraintOrientation, NSLayoutPriorityRequired, NSLineBreakMode,
-    NSMutableParagraphStyle, NSParagraphStyleAttributeName, NSResponder, NSStackView,
-    NSStackViewDistribution, NSStatusBar, NSStatusBarButton, NSStatusItem, NSTextAlignment,
-    NSTextField, NSUserInterfaceLayoutOrientation, NSVariableStatusItemLength, NSView,
+    NSBitmapImageRep, NSCellImagePosition, NSColor, NSEventMask, NSFont,
+    NSFontAttributeName, NSForegroundColorAttributeName, NSImage, NSLineBreakMode,
+    NSMutableParagraphStyle, NSParagraphStyleAttributeName, NSStatusBar,
+    NSStatusBarButton, NSStatusItem, NSTextAlignment, NSVariableStatusItemLength,
 };
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSDictionary, NSObject, NSRect,
-    NSSize, NSString,
+    NSAttributedString, NSAttributedStringKey, NSData, NSDictionary, NSObject, NSSize, NSString,
 };
-use std::cell::{Cell, RefCell};
 
 const IMAGE_SIZE: f64 = 18.0;
-const TITLE_WIDTH: f64 = 42.0;
 const TITLE_FONT_SIZE: f64 = 8.75;
 const TITLE_LINE_HEIGHT: f64 = 9.0;
 
@@ -46,9 +40,31 @@ pub(super) fn image(spec: &TrayImage) -> Option<Retained<NSImage>> {
     Some(image)
 }
 
+define_class!(
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "FlClashTrayClickHandler"]
+    struct ClickHandler;
+
+    impl ClickHandler {
+        #[unsafe(method(clicked:))]
+        fn clicked(&self, _sender: Option<&AnyObject>) {
+            emit(TraySignalKind::MenuRequested, 0);
+        }
+    }
+);
+
+impl ClickHandler {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
 pub(super) struct StatusItem {
     item: Retained<NSStatusItem>,
-    content: Retained<ContentView>,
+    _handler: Retained<ClickHandler>,
+    mtm: MainThreadMarker,
 }
 
 impl StatusItem {
@@ -59,27 +75,21 @@ impl StatusItem {
             bar.removeStatusItem(&item);
             return Err("the status item came without a button".into());
         };
-        let content = ContentView::new(mtm);
-        button.addSubview(&content);
-        content.setTranslatesAutoresizingMaskIntoConstraints(false);
-        activate(&[
-            content
-                .leadingAnchor()
-                .constraintEqualToAnchor(&button.leadingAnchor()),
-            content
-                .trailingAnchor()
-                .constraintEqualToAnchor(&button.trailingAnchor()),
-            content
-                .topAnchor()
-                .constraintEqualToAnchor(&button.topAnchor()),
-            content
-                .bottomAnchor()
-                .constraintEqualToAnchor(&button.bottomAnchor()),
-            content
-                .heightAnchor()
-                .constraintEqualToConstant(bar.thickness()),
-        ]);
-        Ok(Self { item, content })
+        // Draw through the button itself, not a custom subview: a subview
+        // pinned to the button is laid out below the menu bar on 10.15.
+        let handler = ClickHandler::new(mtm);
+        button.setImagePosition(NSCellImagePosition::ImageLeft);
+        button.setAlignment(NSTextAlignment::Right);
+        unsafe {
+            button.setTarget(Some(&handler));
+            button.setAction(Some(sel!(clicked:)));
+        }
+        button.sendActionOn(NSEventMask::LeftMouseDown | NSEventMask::RightMouseDown);
+        Ok(Self {
+            item,
+            _handler: handler,
+            mtm,
+        })
     }
 
     pub fn item(&self) -> &Retained<NSStatusItem> {
@@ -87,14 +97,23 @@ impl StatusItem {
     }
 
     pub fn set_image(&self, image: &NSImage) {
-        if self.content.set_image(image) {
-            self.refit();
+        if let Some(button) = self.button() {
+            button.setImage(Some(image));
+            button.sizeToFit();
         }
     }
 
     pub fn set_title(&self, title: &str) {
-        if self.content.set_title(title) {
-            self.refit();
+        if let Some(button) = self.button() {
+            let attributed = unsafe {
+                NSAttributedString::initWithString_attributes(
+                    NSAttributedString::alloc(),
+                    &NSString::from_str(title),
+                    Some(&title_attributes()),
+                )
+            };
+            button.setAttributedTitle(&attributed);
+            button.sizeToFit();
         }
     }
 
@@ -103,168 +122,8 @@ impl StatusItem {
         NSStatusBar::systemStatusBar().removeStatusItem(&self.item);
     }
 
-    fn refit(&self) {
-        if let Some(button) = self.button() {
-            button.sizeToFit();
-        }
-    }
-
     fn button(&self) -> Option<Retained<NSStatusBarButton>> {
-        self.item.button(self.content.mtm())
-    }
-}
-
-fn activate(constraints: &[Retained<NSLayoutConstraint>]) {
-    NSLayoutConstraint::activateConstraints(&NSArray::from_retained_slice(constraints));
-}
-
-pub(super) struct ContentIvars {
-    image: Retained<NSImageView>,
-    title: Retained<NSTextField>,
-    stack: Retained<NSStackView>,
-    title_width: RefCell<Option<Retained<NSLayoutConstraint>>>,
-    width: Cell<f64>,
-}
-
-define_class!(
-    #[unsafe(super(NSView, NSResponder, NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "FlClashTrayContentView"]
-    #[ivars = ContentIvars]
-    pub(super) struct ContentView;
-
-    impl ContentView {
-        #[unsafe(method(mouseDown:))]
-        fn mouse_down(&self, _event: &NSEvent) {
-            emit(TraySignalKind::MenuRequested, 0);
-        }
-
-        #[unsafe(method(rightMouseDown:))]
-        fn right_mouse_down(&self, _event: &NSEvent) {
-            emit(TraySignalKind::MenuRequested, 0);
-        }
-    }
-);
-
-impl ContentView {
-    fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        let image = NSImageView::new(mtm);
-        image.setImageScaling(NSImageScaling::ScaleProportionallyDown);
-        image.setHidden(true);
-        image.setContentHuggingPriority_forOrientation(
-            NSLayoutPriorityRequired,
-            NSLayoutConstraintOrientation::Horizontal,
-        );
-        // The v0.8.92 tray (last release targeting macOS 10.15) drew the
-        // speed in an NSTextField of fixed width; a custom-drawn view with
-        // only a minimum width lets Auto Layout stretch the item on 10.15.
-        let title = NSTextField::new(mtm);
-        title.setEditable(false);
-        title.setBezeled(false);
-        title.setDrawsBackground(false);
-        title.setHidden(true);
-        title.setAlignment(NSTextAlignment::Right);
-        if let Some(cell) = title.cell() {
-            cell.setWraps(false);
-        }
-        let stack = NSStackView::new(mtm);
-        stack.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
-        stack.setSpacing(6.0);
-        stack.setDistribution(NSStackViewDistribution::EqualSpacing);
-
-        let this = Self::alloc(mtm).set_ivars(ContentIvars {
-            image,
-            title,
-            stack,
-            title_width: RefCell::new(None),
-            width: Cell::new(TITLE_WIDTH),
-        });
-        let view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
-        let ivars = view.ivars();
-        view.addSubview(&ivars.stack);
-        ivars
-            .stack
-            .setTranslatesAutoresizingMaskIntoConstraints(false);
-        activate(&[
-            ivars
-                .stack
-                .leadingAnchor()
-                .constraintEqualToAnchor_constant(&view.leadingAnchor(), 8.0),
-            ivars
-                .stack
-                .trailingAnchor()
-                .constraintEqualToAnchor_constant(&view.trailingAnchor(), -8.0),
-            ivars
-                .stack
-                .topAnchor()
-                .constraintEqualToAnchor_constant(&view.topAnchor(), 2.0),
-            ivars
-                .stack
-                .bottomAnchor()
-                .constraintEqualToAnchor_constant(&view.bottomAnchor(), -2.0),
-        ]);
-        ivars.stack.addArrangedSubview(&ivars.image);
-        ivars.stack.addArrangedSubview(&ivars.title);
-        ivars
-            .title
-            .setTranslatesAutoresizingMaskIntoConstraints(false);
-        let width = ivars
-            .title
-            .widthAnchor()
-            .constraintEqualToConstant(TITLE_WIDTH);
-        activate(&[
-            width.clone(),
-            ivars
-                .title
-                .trailingAnchor()
-                .constraintEqualToAnchor(&ivars.stack.trailingAnchor()),
-        ]);
-        *ivars.title_width.borrow_mut() = Some(width);
-        view
-    }
-
-    fn set_image(&self, image: &NSImage) -> bool {
-        let view = &self.ivars().image;
-        let was_hidden = view.isHidden();
-        let previous = view.image().map_or(NSSize::ZERO, |image| image.size());
-        view.setImage(Some(image));
-        view.setHidden(false);
-        was_hidden || previous != image.size()
-    }
-
-    fn set_title(&self, title: &str) -> bool {
-        let ivars = self.ivars();
-        let was_hidden = ivars.title.isHidden();
-        let previous_width = ivars.width.get();
-        let attributes = title_attributes();
-        let text_width = title
-            .split('\n')
-            .map(|line| {
-                let line = unsafe {
-                    NSAttributedString::initWithString_attributes(
-                        NSAttributedString::alloc(),
-                        &NSString::from_str(line),
-                        Some(&attributes),
-                    )
-                };
-                line.size().width.ceil()
-            })
-            .fold(0.0, f64::max);
-        let width = TITLE_WIDTH.max(text_width);
-        let attributed = unsafe {
-            NSAttributedString::initWithString_attributes(
-                NSAttributedString::alloc(),
-                &NSString::from_str(title),
-                Some(&attributes),
-            )
-        };
-        ivars.title.setAttributedStringValue(&attributed);
-        ivars.title.setHidden(title.is_empty());
-        ivars.width.set(width);
-        if let Some(constraint) = ivars.title_width.borrow().as_ref() {
-            constraint.setConstant(width);
-        }
-        was_hidden != ivars.title.isHidden() || width != previous_width
+        self.item.button(self.mtm)
     }
 }
 
@@ -286,3 +145,4 @@ fn title_attributes() -> Retained<NSDictionary<NSAttributedStringKey, AnyObject>
     let values: [&AnyObject; 3] = [&paragraph, &font, &color];
     NSDictionary::from_slices(&keys, &values)
 }
+
