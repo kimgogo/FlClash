@@ -7,7 +7,9 @@ use objc2_app_kit::{
     NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication, NSColor, NSScreen, NSWindow,
     NSWindowStyleMask, NSWindowTitleVisibility, NSWindowWillCloseNotification,
 };
-use objc2_foundation::{NSArray, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSSize};
+use objc2_foundation::{
+    NSArray, NSNotification, NSNotificationCenter, NSPoint, NSProcessInfo, NSRect, NSSize,
+};
 
 use super::opening::{self, Opening};
 use super::{is_on, IS_ON};
@@ -26,9 +28,14 @@ pub unsafe extern "C" fn flclash_blank_open(window: &NSWindow) {
     let part = |by: u32| f64::from(opening.page >> by & 255) / 255.0;
     let color = NSColor::colorWithSRGBRed_green_blue_alpha(part(16), part(8), part(0), 1.0);
     window.setBackgroundColor(Some(&color));
-    window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
-    window.setTitlebarAppearsTransparent(true);
-    window.setStyleMask(window.styleMask() | NSWindowStyleMask::FullSizeContentView);
+    // macOS 10 keeps its native title bar; opening full-size there leaves
+    // the content's top section hidden beneath it, and removing the mask
+    // later does not resize the Flutter view on 10.15.
+    if NSProcessInfo::processInfo().operatingSystemVersion().majorVersion > 10 {
+        window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
+        window.setTitlebarAppearsTransparent(true);
+        window.setStyleMask(window.styleMask() | NSWindowStyleMask::FullSizeContentView);
+    }
     place(window, &opening, mtm);
 
     let on_close = RcBlock::new(|_: NonNull<NSNotification>| {

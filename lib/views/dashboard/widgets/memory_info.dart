@@ -78,9 +78,19 @@ Future<MemorySnapshot> _readSnapshot(
 ) async {
   final rss = await ref.read(systemActionProvider.notifier).readAppMemory();
   final coreConnected = ref.read(coreStatusProvider) == CoreStatus.connected;
-  final core = coreConnected && (view == StatsView.detail || !coreInProcess)
-      ? await ref.read(coreHandlerProvider).api.stats(view: view)
-      : null;
+  CoreMemoryStats? core;
+  if (coreConnected && (view == StatsView.detail || !coreInProcess)) {
+    try {
+      core = await ref.read(coreHandlerProvider).api.stats(view: view);
+    } catch (error) {
+      // A failing core stats call must not blank the whole card; the app
+      // figure still shows and the error lands in the log.
+      commonPrint.log(
+        'core stats error: $error',
+        logLevel: coreFailureLogLevel(error),
+      );
+    }
+  }
   return MemorySnapshot.resolve(
     rss: rss,
     core: core,

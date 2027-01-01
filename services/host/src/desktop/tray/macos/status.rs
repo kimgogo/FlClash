@@ -18,6 +18,10 @@ use objc2_foundation::{
 const IMAGE_SIZE: f64 = 18.0;
 const TITLE_FONT_SIZE: f64 = 8.75;
 const TITLE_LINE_HEIGHT: f64 = 9.0;
+/// Fixed like v0.8.92 (8 + 18 icon + 6 + 42 title + 8): the item must not
+/// grow and shrink as the speed digits change length.
+const ITEM_WIDTH_WITH_TITLE: f64 = 82.0;
+const ITEM_WIDTH_ICON_ONLY: f64 = 34.0;
 
 pub(super) fn image(spec: &TrayImage) -> Option<Retained<NSImage>> {
     let size = NSSize::new(IMAGE_SIZE, IMAGE_SIZE);
@@ -99,7 +103,6 @@ impl StatusItem {
     pub fn set_image(&self, image: &NSImage) {
         if let Some(button) = self.button() {
             button.setImage(Some(image));
-            button.sizeToFit();
         }
     }
 
@@ -113,7 +116,11 @@ impl StatusItem {
                 )
             };
             button.setAttributedTitle(&attributed);
-            button.sizeToFit();
+            self.item.setLength(if title.is_empty() {
+                ITEM_WIDTH_ICON_ONLY
+            } else {
+                ITEM_WIDTH_WITH_TITLE
+            });
         }
     }
 
