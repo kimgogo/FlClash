@@ -61,22 +61,18 @@ impl StatusItem {
         let content = ContentView::new(mtm);
         button.addSubview(&content);
         content.setTranslatesAutoresizingMaskIntoConstraints(false);
+        // No trailing or height pin: on 10.15 they stretch the item past
+        // its fitting width and push the content below the menu bar.
         activate(&[
             content
                 .leadingAnchor()
                 .constraintEqualToAnchor(&button.leadingAnchor()),
-            content
-                .trailingAnchor()
-                .constraintEqualToAnchor(&button.trailingAnchor()),
             content
                 .topAnchor()
                 .constraintEqualToAnchor(&button.topAnchor()),
             content
                 .bottomAnchor()
                 .constraintEqualToAnchor(&button.bottomAnchor()),
-            content
-                .heightAnchor()
-                .constraintEqualToConstant(bar.thickness()),
         ]);
         Ok(Self { item, content })
     }
@@ -103,8 +99,10 @@ impl StatusItem {
     }
 
     fn refit(&self) {
-        // Pin the length: sizeToFit alone leaves the item too wide on 10.15.
-        self.item.setLength(self.content.fitting_width());
+        // Pin both lengths: sizeToFit alone leaves the item too wide on 10.15.
+        let width = self.content.fitting_width();
+        self.content.set_width(width);
+        self.item.setLength(width);
         if let Some(button) = self.button() {
             button.sizeToFit();
         }
@@ -123,6 +121,7 @@ pub(super) struct ContentIvars {
     image: Retained<NSImageView>,
     title: Retained<TitleView>,
     stack: Retained<NSStackView>,
+    width: RefCell<Option<Retained<NSLayoutConstraint>>>,
 }
 
 define_class!(
@@ -166,6 +165,7 @@ impl ContentView {
             image,
             title,
             stack,
+            width: RefCell::new(None),
         });
         let view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: NSRect::ZERO] };
         let ivars = view.ivars();
@@ -210,7 +210,16 @@ impl ContentView {
             .title
             .widthAnchor()
             .constraintGreaterThanOrEqualToConstant(TITLE_MIN_WIDTH)]);
+        let width = view.widthAnchor().constraintEqualToConstant(16.0);
+        activate(&[width.clone()]);
+        *ivars.width.borrow_mut() = Some(width);
         view
+    }
+
+    fn set_width(&self, width: f64) {
+        if let Some(constraint) = self.ivars().width.borrow().as_ref() {
+            constraint.setConstant(width);
+        }
     }
 
     fn fitting_width(&self) -> f64 {
